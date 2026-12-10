@@ -5,9 +5,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
+const VALID_PLATFORMS = ['linux/amd64', 'linux/arm64']
+
 const validPlatforms = (platforms) => {
   for (const platform of platforms) {
-    if (!['linux/amd64', 'linux/arm64'].includes(platform)) {
+    if (!VALID_PLATFORMS.includes(platform)) {
       return false
     }
   }
@@ -201,6 +203,7 @@ const build = ({dockerFile, platform, buildType, tagPrefix}) => {
 const run = () => {
   const { dockerBuild, dockerTest, tagPrefix, platforms } = (getArgs() || {})
   if (!dockerBuild) {
+    process.exitCode = 1
     return
   }
   const dockerBuilds = platforms.map((platform) => {
