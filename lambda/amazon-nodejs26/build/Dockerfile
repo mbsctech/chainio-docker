@@ -10,17 +10,20 @@ RUN curl -fsSL https://rpm.nodesource.com/setup_26.x | bash -
 # into the build below
 # python3.12 is for the SAM CLI below
 RUN dnf install -y unzip python3.12 python3.12-pip nodejs jq findutils gzip tar git make gcc-c++ \
-    && dnf clean all \
-    && npm install -g yarn@1 \
+    && dnf clean all
+
+# The NodeSource script above is piped into bash, so a failed download doesn't fail the build, and
+# dnf then quietly installs Amazon Linux's own nodejs package. Fail here, before anything that depends
+# on the Node version is installed, so the build stops on a wrong-Node error rather than a confusing
+# yarn or osls failure. That error usually means the NodeSource setup above failed.
+RUN node -e "if (!process.versions.node.startsWith('26.')) { console.error('Expected Node 26, found ' + process.version); process.exit(1) }"
+
+RUN npm install -g yarn@1 \
     # Use the osls fork instead of the upstream Serverless Framework due to Serverless Framework v4 issues
     # Node 26 needs osls v4: osls v3 runs on AWS SDK v2, which stalls reading any response that arrives
     # in more than one chunk under Node 26's read() behaviour. 4.10.0 is the first release that supports nodejs26.x.
     # For function URLs with authorizer NONE, osls grants lambda:InvokeFunction alongside lambda:InvokeFunctionUrl
     && yarn global add osls@4.10.0
-
-# The NodeSource script above is piped into bash, so a failed download doesn't fail the build, and
-# dnf then quietly installs Amazon Linux's own nodejs package. Fail here rather than ship the wrong Node.
-RUN node -e "if (!process.versions.node.startsWith('26.')) { console.error('Expected Node 26, found ' + process.version); process.exit(1) }"
 
 # Install AWS CLI based on architecture selected
 ARG TARGETARCH
@@ -35,7 +38,9 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
 
 # Install AWS SAM CLI. Current releases need Python 3.10+, and on Amazon Linux 2023's default
 # python3 (3.9) pip silently falls back to an old release that predates the nodejs26.x runtime.
-RUN python3.12 -m pip install --no-cache-dir aws-sam-cli
+# Pinned to a release verified to support nodejs26.x, so a rebuild can't quietly pick up a
+# different, possibly older, release.
+RUN python3.12 -m pip install --no-cache-dir aws-sam-cli==1.174.1
 
 # Move our assume role script to folder in the shell's $PATH
 COPY --chmod=755 assume_aws_role.sh /usr/local/bin/assume_aws_role
