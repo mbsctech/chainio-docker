@@ -129,6 +129,12 @@ const runCommand = (command) => {
     error(result.error)
     return false
   }
+  // result.error is only set when the shell itself can't start, so a failing command has to be
+  // caught by its exit status (null when it was killed by a signal)
+  if (result.status !== 0) {
+    error(`Command failed with ${result.signal ? `signal ${result.signal}` : `exit status ${result.status}`}`)
+    return false
+  }
 
   return true
 }
@@ -144,6 +150,7 @@ const run = () => {
   for (const imageName of imageNames) {
     if (!pushImage(imageName)) {
       error(`Failed to push image ${imageName}`)
+      process.exitCode = 1
       return
     }
   }
