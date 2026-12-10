@@ -4,7 +4,11 @@ FROM public.ecr.aws/amazonlinux/amazonlinux:2023
 
 # Add correct node version to dnf repo list
 # See https://github.com/nodesource/distributions for supported versions (use rpm)
-RUN curl -fsSL https://rpm.nodesource.com/setup_26.x | bash -
+# Download to a file rather than piping into bash: a pipe's exit status is bash's, so a failed download
+# would succeed and be cached, and every rebuild would reuse that broken layer.
+RUN curl -fsSL https://rpm.nodesource.com/setup_26.x -o /tmp/nodesource_setup.sh \
+    && bash /tmp/nodesource_setup.sh \
+    && rm /tmp/nodesource_setup.sh
 
 # jq and findutils (xargs) are used in the assume_aws_role.sh copied
 # into the build below
@@ -12,10 +16,9 @@ RUN curl -fsSL https://rpm.nodesource.com/setup_26.x | bash -
 RUN dnf install -y unzip python3.12 python3.12-pip nodejs jq findutils gzip tar git make gcc-c++ \
     && dnf clean all
 
-# The NodeSource script above is piped into bash, so a failed download doesn't fail the build, and
-# dnf then quietly installs Amazon Linux's own nodejs package. Fail here, before anything that depends
-# on the Node version is installed, so the build stops on a wrong-Node error rather than a confusing
-# yarn or osls failure. That error usually means the NodeSource setup above failed.
+# If the NodeSource repo doesn't end up supplying nodejs, dnf quietly installs Amazon Linux's own
+# package instead. Fail here, before anything that depends on the Node version is installed, so the
+# build stops on a wrong-Node error rather than a confusing yarn or osls failure.
 RUN node -e "if (!process.versions.node.startsWith('26.')) { console.error('Expected Node 26, found ' + process.version); process.exit(1) }"
 
 RUN npm install -g yarn@1 \
