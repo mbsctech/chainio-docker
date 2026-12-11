@@ -8,9 +8,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
+const VALID_PLATFORMS = ['linux/amd64', 'linux/arm64']
+
 const validPlatforms = (platforms) => {
   for (const platform of platforms) {
-    if (!['linux/amd64', 'linux/arm64'].includes(platform)) {
+    if (!VALID_PLATFORMS.includes(platform)) {
       return false
     }
   }
@@ -62,7 +64,7 @@ const getArgs = () => {
     error('You must specify the build directory to push.')
     return
   } else if (!isDirectory(values.buildDir)) {
-    error(`The buildDir '${buildDir}' does not exist`)
+    error(`The buildDir '${values.buildDir}' does not exist`)
     return
   }
 
@@ -129,6 +131,12 @@ const runCommand = (command) => {
     error(result.error)
     return false
   }
+  // result.error is only set when the shell itself can't start, so a failing command has to be
+  // caught by its exit status (null when it was killed by a signal)
+  if (result.status !== 0) {
+    error(`Command failed with ${result.signal ? `signal ${result.signal}` : `exit status ${result.status}`}`)
+    return false
+  }
 
   return true
 }
@@ -136,6 +144,7 @@ const runCommand = (command) => {
 const run = () => {
   const args = getArgs()
   if (!args) {
+    process.exitCode = 1
     return
   }
 
@@ -144,6 +153,7 @@ const run = () => {
   for (const imageName of imageNames) {
     if (!pushImage(imageName)) {
       error(`Failed to push image ${imageName}`)
+      process.exitCode = 1
       return
     }
   }

@@ -6,6 +6,38 @@ Public Docker Images to support Chain.io
 
 ## Images
 
+### chainio/amazon-nodejs26
+Introduces a new set of images built from Amazon's public image set:
+
+- chainio/amazon-nodejs26-arm64
+- chainio/amazon-nodejs26-amd64
+- chainio/amazon-nodejs26-test-arm64
+- chainio/amazon-nodejs26-test-amd64
+
+The primary image is built from the Amazon Linux image and is meant to be used by the CI/CD pipeline
+to build and deploy the project.
+
+The test image is built from the public Amazon Lambda image and is solely meant to be used by the CI/CD pipeline
+to run unit test for the project.  By using the offical lambda runtime, we can better ensure compatibility
+between the test workspaces and the actual deployment platform.
+
+Includes:
+- Node 26.15
+- Yarn 1.22.22
+- AWS CLI 2.43.6
+- [OSS Serverless Framework](https://github.com/oss-serverless/osls) 4.10.0 for Deployment purposes
+
+Unlike the Node 22 and 24 images, this one uses osls **v4**. osls v3 is built on AWS SDK v2, which stalls
+on Node 26 when reading any AWS response that arrives in more than one chunk, and 4.10.0 is the first
+release that supports the `nodejs26.x` runtime. Services deployed with this image should set
+`frameworkVersion: ">=4.10.0"`.
+
+osls v4 also removes the AWS SDK v2 surfaces that plugins have long used: `provider.request()`,
+`provider.getCredentials()` and `provider.sdk` now throw `AWS_SDK_V2_SURFACE_REMOVED`. Check every
+plugin in a service's `serverless.yml` against
+[Upgrading to v4](https://github.com/oss-serverless/osls/blob/4.x/docs/guides/upgrading-to-v4.md)
+before moving it to this image.
+
 ### chainio/amazon-nodejs24
 Introduces a new set of images built from Amazon's public image set:
 
@@ -188,7 +220,9 @@ to a new directory and then modify the Dockerfile(s) to update the software vers
 yarn, etc.
 
 For the new Amazon Linux based build image, you will likely only have to adjust the nodesource URL to
-target a new nodejs version (setup_22.x, setup_23.x, etc).
+target a new nodejs version (setup_22.x, setup_23.x, etc). Also check that the pinned osls release
+supports the new Lambda runtime and runs on the new Node version: the Node 26 image needed a major osls
+upgrade for both reasons.
 
 For the new Amazon Lambda based test image, you should only ever have to change the source image:
 public.ecr.aws/lambda/nodejs:22, public.ecr.aws/lambda/nodejs:24, etc.

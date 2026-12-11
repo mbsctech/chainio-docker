@@ -5,9 +5,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
+const VALID_PLATFORMS = ['linux/amd64', 'linux/arm64']
+
 const validPlatforms = (platforms) => {
   for (const platform of platforms) {
-    if (!['linux/amd64', 'linux/arm64'].includes(platform)) {
+    if (!VALID_PLATFORMS.includes(platform)) {
       return false
     }
   }
@@ -151,6 +153,12 @@ const runCommand = (command) => {
     error(result.error)
     return false
   }
+  // result.error is only set when the shell itself can't start, so a failing command has to be
+  // caught by its exit status (null when it was killed by a signal)
+  if (result.status !== 0) {
+    error(`Command failed with ${result.signal ? `signal ${result.signal}` : `exit status ${result.status}`}`)
+    return false
+  }
 
   return true
 }
@@ -195,6 +203,7 @@ const build = ({dockerFile, platform, buildType, tagPrefix}) => {
 const run = () => {
   const { dockerBuild, dockerTest, tagPrefix, platforms } = (getArgs() || {})
   if (!dockerBuild) {
+    process.exitCode = 1
     return
   }
   const dockerBuilds = platforms.map((platform) => {
@@ -210,6 +219,7 @@ const run = () => {
   for (const buildArgs of dockerBuilds) {
     if (!build(buildArgs)) {
       error('The build failed to complete.  Fix the build error before continuing.')
+      process.exitCode = 1
       return
     }
   }
