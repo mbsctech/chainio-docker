@@ -54,9 +54,9 @@ to run unit test for the project.  By using the offical lambda runtime, we can b
 between the test workspaces and the actual deployment platform.
 
 Includes:
-- Node 24.11
+- Node 24.24
 - Yarn 1.22.22
-- AWS CLI 2.32.7
+- AWS CLI 2.44.8
 - [OSS Serverless Framework](https://github.com/oss-serverless/serverless) 3.63.2 for Deployment purposes
 
 ### chainio/rust-1.97.1
