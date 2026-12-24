@@ -24,7 +24,7 @@ between the test workspaces and the actual deployment platform.
 Includes:
 - Node 26.15
 - Yarn 1.22.22
-- AWS CLI 2.43.6
+- AWS CLI 2.44.8
 - [OSS Serverless Framework](https://github.com/oss-serverless/osls) 4.10.0 for Deployment purposes
 
 Unlike the Node 22 and 24 images, this one uses osls **v4**. osls v3 is built on AWS SDK v2, which stalls
